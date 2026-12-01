@@ -24,6 +24,8 @@ export const useAuthorizationStore = defineStore('authorization', () => {
     }
   });
 
+  const availableRoles = ref<RoleResponse[] | null>();
+
   const sessionRole = ref<null | RoleResponse>(null);
   const sessionPermissions = ref<null | PermissionResponse[]>(null);
 
@@ -39,12 +41,20 @@ export const useAuthorizationStore = defineStore('authorization', () => {
     sessionPermissions.value.push(...permissions);
   }
 
-  const sessionRoleName = computed(() => sessionRole.value?.name ?? '');
-
   async function getSessionRole(userId: number) {
     const result = await service.findRoleByUserId(userId);
     if ('data' in result) {
       sessionRole.value = result.data;
+      return null;
+    }
+
+    return result;
+  }
+
+  async function getAvailableRoles() {
+    const result = await service.getAllRoles();
+    if ('data' in result) {
+      availableRoles.value = result.data;
       return null;
     }
 
@@ -66,6 +76,7 @@ export const useAuthorizationStore = defineStore('authorization', () => {
     sessionPermissions,
     setSessionPermissions,
     getSessionRole,
-    sessionRoleName,
+    availableRoles,
+    getAvailableRoles,
   };
 });

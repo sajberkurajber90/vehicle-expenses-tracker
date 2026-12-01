@@ -2,7 +2,6 @@ import fastify from 'fastify';
 import cors from '@fastify/cors';
 // routes
 import authRoutes from '@modules/auth/auth.routes.ts';
-import dashboardRoute from '@modules/dashboard/dashboard.routes.ts';
 import authorizationRoute from '@modules/authorization/authorization.routes.ts';
 import userRoute from '@modules/app/user/user.routes.ts';
 import {
@@ -44,7 +43,6 @@ server
 
 server.register(authRoutes);
 server.register(authorizationRoute, { prefix: '/authorization' });
-server.register(dashboardRoute);
 server.register(userRoute, { prefix: '/user' });
 
 export default server;

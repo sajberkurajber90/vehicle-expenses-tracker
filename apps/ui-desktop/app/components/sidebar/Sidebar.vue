@@ -2,9 +2,15 @@
 import { useAuthStore } from '~/features/auth/auth.store';
 import { useUserStore } from '~/features/user/user.store';
 import SidebarItem from '~/components/sidebar/SidebarItem.vue';
+import SidebarLogout from '~/components/sidebar/SidebarLogout.vue';
 import ToggleThema from '@vehicle-expenses-tracker/ui-core/app/components/ToggleThema.vue';
+import User from '@vehicle-expenses-tracker/ui-core/app/components/icons/User.vue';
+import Home from '@vehicle-expenses-tracker/ui-core/app/components/icons/Home.vue';
+import SidebarCollapsableItem from '~/components/sidebar/SidebarCollapsableItem.vue';
+import { useAuthorizationStore } from '~/features/authorization/authorization.store';
 
 const { sessionUser } = storeToRefs(useAuthStore());
+const { sessionRole } = storeToRefs(useAuthorizationStore());
 const { logout: sessionLogout } = useAuthStore();
 const { userSettings } = storeToRefs(useUserStore());
 const { syncTheme } = useUserStore();
@@ -14,51 +20,25 @@ const { delay } = useDelay();
 async function logout() {
   setTransition(true);
   await sessionLogout();
-  await delay(2000);
+  await delay(1500);
   await navigateTo('/login');
   setTransition(false);
 }
 
-type TransitionState = 'shrink' | 'expanded' | 'transition';
-type TransitionDirection = 'in' | 'out';
-
-const transitionState = ref<TransitionState>('shrink');
-const transitionDirection = ref<TransitionDirection>('in');
-
-function startTransition() {
-  if (transitionState.value === 'shrink') {
-    transitionDirection.value = 'in';
-  } else if (transitionState.value === 'expanded') {
-    transitionDirection.value = 'out';
+const adminRoutes = computed(() => {
+  if (sessionRole.value?.name === 'admin') {
+    return [
+      { name: 'Profile', route: '/profile' },
+      { name: 'Users', route: '/users' },
+      { name: 'Invite user', route: '/invite-user' },
+    ];
   }
 
-  transitionState.value = 'transition';
-}
-
-function endTransition() {
-  if (
-    transitionState.value === 'transition' &&
-    transitionDirection.value === 'in'
-  ) {
-    transitionState.value = 'expanded';
-  } else if (
-    transitionState.value === 'transition' &&
-    transitionDirection.value === 'out'
-  ) {
-    transitionState.value = 'shrink';
+  if (sessionRole.value?.name === 'user') {
+    return [{ name: 'Profile', route: '/profile' }];
   }
-}
-
-// change direction if transition is canceled
-function cancelTransition() {
-  if (transitionDirection.value === 'in') {
-    transitionDirection.value = 'out';
-  } else {
-    transitionDirection.value = 'in';
-  }
-}
-
-const hover = ref(false);
+  return [];
+});
 
 async function toggleTheme(theme: 'light' | 'dark' | 'system') {
   if (sessionUser.value && userSettings.value) {
@@ -72,53 +52,42 @@ async function toggleTheme(theme: 'light' | 'dark' | 'system') {
 </script>
 
 <template>
-  <aside class="h-full w-20 relative">
+  <aside class="h-full w-64">
     <div
-      class="w-20 h-full absolute rounded transition-[width] duration-500 ease-in-out top-0 p-4 bg-base-200 border-primary/50 border-2"
-      :class="{
-        'w-20': !hover,
-        'w-64': hover,
-      }"
-      @transitionstart.self="startTransition()"
-      @transitioncancel.self="cancelTransition()"
-      @transitionend.self="endTransition()"
-      @mouseenter="() => (hover = true)"
-      @mouseleave="() => (hover = false)"
+      class="w-64 h-full rounded transition-[width] duration-500 ease-in-out top-0 p-4 bg-base-200 border-primary border-2"
     >
-      <div class="h-full flex flex-col gap-2">
+      <div class="h-full flex flex-col">
         <div class="flex-1">
           <ToggleThema
             v-show="userSettings !== null"
-            :transition="transitionState === 'transition'"
-            :expanded="transitionState === 'expanded'"
             @update-theme="toggleTheme"
           />
+          <div class="divider divider-primary"></div>
+          <div class="flex flex-col gap-2">
+            <SidebarCollapsableItem parent="/admin" :collapsable="adminRoutes">
+              <template v-slot:icon>
+                <User />
+              </template>
+              <template v-slot:label>
+                <div>Admin</div>
+              </template>
+            </SidebarCollapsableItem>
+            <SidebarItem route="/">
+              <template v-slot:icon>
+                <Home />
+              </template>
+              <template v-slot:label>
+                <div class="">Home</div>
+              </template>
+            </SidebarItem>
+          </div>
         </div>
-        <SidebarItem :animation-trigger="hover" :border-top="true">
-          <template v-slot:icon>
-            <div
-              class="w-10 h-10 rounded-full bg-primary flex text-white justify-center items-center"
-            >
-              <div>TB</div>
-            </div>
-          </template>
-          <template v-slot:label>
-            <Transition>
-              <div
-                class="pl-2 flex justify-between items-end"
-                v-show="transitionState === 'expanded'"
-              >
-                <div class="text-xs">
-                  {{ sessionUser?.firstName }} <br />
-                  {{ sessionUser?.lastName }}
-                </div>
-                <button class="btn btn-primary btn-xs" @click="logout">
-                  Logout
-                </button>
-              </div>
-            </Transition>
-          </template>
-        </SidebarItem>
+        <div class="divider divider-primary"></div>
+        <SidebarLogout
+          :first-name="sessionUser?.firstName ?? null"
+          :last-name="sessionUser?.lastName ?? null"
+          @logout="logout"
+        />
       </div>
     </div>
   </aside>

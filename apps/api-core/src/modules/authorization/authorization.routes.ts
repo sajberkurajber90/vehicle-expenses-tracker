@@ -78,6 +78,17 @@ function authorizationRouteFactory(
       },
     );
 
+    base.get(
+      '/roles',
+      {
+        preHandler: permission('read', 'role'),
+      },
+      async (request, reply) => {
+        const response = await service.getAllRoles();
+        await reply.send(response.ok ? response.value : response.error);
+      },
+    );
+
     done();
   };
 }

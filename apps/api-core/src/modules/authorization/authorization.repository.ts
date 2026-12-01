@@ -218,6 +218,28 @@ export class AuthorizationRepository {
     }
   }
 
+  async getAllRoles(
+    trx?: Kysely<Database>,
+  ): Promise<Result<Role[], InfrastructureError>> {
+    try {
+      const response = await (trx || this.db)
+        .selectFrom('roles')
+        .selectAll()
+        .execute();
+      return { ok: true, value: response };
+    } catch (e: unknown) {
+      return {
+        ok: false,
+        error: new InfrastructureError(
+          e instanceof Error
+            ? e.message
+            : 'Unknown error occurred while fetching all roles',
+          'AuthorizationRepository.getAllRoles',
+        ),
+      };
+    }
+  }
+
   async hasPermission(
     userId: number,
     permissionName: PermissionName,

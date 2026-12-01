@@ -13,5 +13,15 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     return navigateTo(policies[appState.value].redirectTo);
   }
 
-  // TODO: check if route requires specific roles
+  // compare current session role with the required roles for the route
+  if(requiredRoles && requiredRoles.length > 0) {
+    if (!sessionRole.value) {
+      return;
+    }
+
+    if(!requiredRoles.includes(sessionRole.value.name)) {
+       // redirect to index page
+       return navigateTo(policies[appState.value].redirectTo);
+    }
+  }
 });

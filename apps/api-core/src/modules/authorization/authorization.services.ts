@@ -56,6 +56,12 @@ class AuthorizationService {
 
   async findPermissionById(permissionId: number) {}
 
+  async getAllRoles() {
+    return await this.repository.getAllRoles();
+  }
+
+  /////////////////////////////////////////
+
   async checkPermission(
     sessionUserId: number,
     action: PermissionScopedAction | PermissionAction,
@@ -65,16 +71,7 @@ class AuthorizationService {
   ): Promise<
     Result<boolean, InfrastructureError | UnauthorizedError | NotFoundError>
   > {
-    assert(
-      action === 'create' || (resourceId !== undefined && table !== undefined),
-      'OwnerId and table must be provided for non-create actions',
-    );
-
-    if (
-      resourceId !== undefined &&
-      table !== undefined &&
-      action !== 'create'
-    ) {
+    if (action !== 'create') {
       const permissionNameAll: PermissionName = `${action}.${resource}.all`;
       const all = await this.repository.hasPermission(
         sessionUserId,
@@ -85,28 +82,40 @@ class AuthorizationService {
         return all;
       }
 
-      const permissionNameOwn: PermissionName = `${action}.${resource}.own`;
-      const own = await this.repository.hasPermission(
-        sessionUserId,
-        permissionNameOwn,
-      );
-
-      if (own.ok) {
-        const ownership = await this.repository.hasOwnership(table, resourceId);
-        if (ownership.ok) {
-          const { value: id } = ownership;
-          if (id !== sessionUserId) {
-            return {
-              ok: false,
-              error: new UnauthorizedError(
-                `User with id ${sessionUserId} is not the owner of resource with id ${resourceId} in table ${table}`,
-              ),
-            };
-          }
-        }
-        return own;
+      if (resourceId === undefined || table === undefined) {
+        return {
+          ok: false,
+          error: new UnauthorizedError(
+            `Access denied - ownership check not needed`,
+          ),
+        };
       } else {
-        return own;
+        const permissionNameOwn: PermissionName = `${action}.${resource}.own`;
+        const own = await this.repository.hasPermission(
+          sessionUserId,
+          permissionNameOwn,
+        );
+
+        if (own.ok) {
+          const ownership = await this.repository.hasOwnership(
+            table,
+            resourceId,
+          );
+          if (ownership.ok) {
+            const { value: id } = ownership;
+            if (id !== sessionUserId) {
+              return {
+                ok: false,
+                error: new UnauthorizedError(
+                  `User with id ${sessionUserId} is not the owner of resource with id ${resourceId} in table ${table}`,
+                ),
+              };
+            }
+          }
+          return own;
+        } else {
+          return own;
+        }
       }
     }
 

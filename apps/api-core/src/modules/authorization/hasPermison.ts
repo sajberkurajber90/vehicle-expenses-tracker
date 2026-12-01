@@ -42,17 +42,12 @@ function hasPermissionFactory(service: CheckPermission) {
     ) => {
       const { id: sessionUserId } =
         request.getDecorator<AuthUserResponse>('user');
-      if (!getResourceId || !table) {
-        return reply
-          .status(400)
-          .send({ error: 'Owner Id Callback or table not Provided' });
-      }
 
       const result = await service(
         sessionUserId,
         action,
         resource,
-        getResourceId(request),
+        getResourceId ? getResourceId(request) : undefined,
         table,
       );
       if (!result.ok) {
