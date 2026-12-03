@@ -5,7 +5,7 @@ const { firstName, lastName } = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'logout'): void;
+  logout: [];
 }>();
 </script>
 

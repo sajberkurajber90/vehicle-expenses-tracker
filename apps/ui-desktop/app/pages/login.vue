@@ -3,6 +3,7 @@ import { useAuthStore } from '~/features/auth/auth.store';
 import { loginInputSchema } from '~/features/auth/auth.schema';
 import { ZodError, z } from 'zod';
 import { initStores } from '~/utils/init.stores';
+import FormInputText from '@vehicle-expenses-tracker/ui-core/app/components/form/FormInputText.vue';
 type Field = 'email' | 'password';
 
 definePageMeta({
@@ -151,64 +152,27 @@ function navigateToResetPassword() {
           <div class="flex-1 p-12 flex flex-col gap-4">
             <div class="flex-1 flex flex-col justify-center">
               <h2 class="text-2xl text-center font-bold mb-8">Login</h2>
-              <div class="mb-4">
-                <label class="floating-label">
-                  <span :class="{ 'text-error': errorMessages.email }"
-                    >Email</span
-                  >
-                  <input
-                    type="email"
-                    v-model="inputForm.email"
-                    placeholder="Email"
-                    class="input w-full"
-                    @keyup="touchedFields.email ? validate('email') : null"
-                    @focus="onFocus('email')"
-                    @blur="onBlur('email')"
-                    :class="{
-                      'text-error': errorMessages.email,
-                      'input-error': errorMessages.email,
-                      'input-primary':
-                        !errorMessages.email && focusedFields.email,
-                    }"
-                  />
-                </label>
-                <p
-                  :class="{ 'text-error': errorMessages.email }"
-                  class="label text-xs"
-                >
-                  {{ errorMessages.email }}
-                </p>
-              </div>
-              <div>
-                <label class="floating-label">
-                  <span :class="{ 'text-error': errorMessages.password }"
-                    >Password</span
-                  >
-                  <input
-                    type="password"
-                    placeholder="Password"
-                    class="input w-full"
-                    v-model="inputForm.password"
-                    @keyup="
-                      touchedFields.password ? validate('password') : null
-                    "
-                    @focus="onFocus('password')"
-                    @blur="onBlur('password')"
-                    :class="{
-                      'text-error': errorMessages.password,
-                      'input-error': errorMessages.password,
-                      'input-primary':
-                        !errorMessages.password && focusedFields.password,
-                    }"
-                  />
-                </label>
-                <p
-                  :class="{ 'text-error': errorMessages.password }"
-                  class="label text-xs"
-                >
-                  {{ errorMessages.password }}
-                </p>
-              </div>
+              <FormInputText
+                class="mb-4"
+                type="email"
+                placeholder="Email"
+                :isFocused="focusedFields.email"
+                :errorMessage="errorMessages.email"
+                v-model="inputForm.email"
+                @focus="onFocus('email')"
+                @blur="onBlur('email')"
+                @keyup="touchedFields.email ? validate('email') : null"
+              />
+              <FormInputText
+                type="password"
+                placeholder="Password"
+                :isFocused="focusedFields.password"
+                :errorMessage="errorMessages.password"
+                v-model="inputForm.password"
+                @focus="onFocus('password')"
+                @blur="onBlur('password')"
+                @keyup="touchedFields.password ? validate('password') : null"
+              />
             </div>
             <div class="h-10">
               <p class="text-error text-xs">{{ errorMessages.submit }}</p>

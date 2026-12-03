@@ -5,7 +5,7 @@ import SystemTheme from './icons/SystemTheme.vue';
 import { useTheme } from '../composables/useTheme.ts';
 
 const emit = defineEmits<{
-  (e: 'updateTheme', value: 'light' | 'dark' | 'system'): void;
+  updateTheme: [theme: 'light' | 'dark' | 'system'];
 }>();
 
 function changeTheme(theme: 'light' | 'dark' | 'system') {
