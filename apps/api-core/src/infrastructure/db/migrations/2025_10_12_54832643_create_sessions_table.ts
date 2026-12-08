@@ -4,7 +4,9 @@ export async function up(db: Kysely<never>): Promise<void> {
   await db.schema
     .createTable('sessions')
     .addColumn('id', `uuid`, (col) => col.primaryKey())
-    .addColumn('user_id', 'integer')
+    .addColumn('user_id', 'integer', (col) =>
+      col.references('users.id').notNull(),
+    )
     .addColumn('token', `varchar(255)`, (col) => col.notNull().unique())
     .addColumn('expires_at', 'timestamptz', (col) => col.notNull())
     .addColumn('ip_address', `varchar(255)`)

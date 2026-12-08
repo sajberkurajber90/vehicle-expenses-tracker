@@ -1,66 +1,70 @@
 import { APIError, BetterAuthPlugin } from 'better-auth';
 import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
-import { type BetterAuthSharedOptions } from './config.ts';
-import { IAuthRepository } from '@modules/auth/auth.repository.ts';
+import {
+  authRepository,
+  IAuthRepository,
+} from '@modules/auth/auth.repository.ts';
 import z from 'zod';
 import {
   type SignUpRequest,
+  signUpRequestSchema,
   SignUpResponse,
+  signUpResponseSchema,
 } from '@modules/auth/auth.schemas.ts';
 import { Kysely } from 'kysely';
 import { Database } from '@infrastructure/db/types/index.ts';
-import { IAuthorizationRepository } from '@modules/authorization/authorization.repository.ts';
+import {
+  authorizationRepository,
+  IAuthorizationRepository,
+} from '@modules/authorization/authorization.repository.ts';
 import { createEmailVerificationToken } from 'better-auth/api';
 import { sendMail } from '@infrastructure/mail/index.ts';
+import db from '@infrastructure/db/index.ts';
 
 // disable the sign-up route to prevent users from signing up through the default better-auth route
-export const disableSignUp = () => {
-  return {
-    id: 'disable-sign-up',
-    hooks: {
-      before: [
-        {
-          matcher: (context) => {
-            return context.path === '/sign-up/email';
-          },
-          handler: createAuthMiddleware(async (context) => {
-            throw new APIError('NOT_FOUND', {
-              message: 'Route not found',
-            });
-          }),
-        },
-      ],
-    },
-  } satisfies BetterAuthPlugin;
-};
 
-export const appRegisterComplete = () => {
-  return {
-    id: 'app-register-complete',
-    endpoints: {
-      getIsRegisterComplete: createAuthEndpoint(
-        '/app-register-complete',
-        {
-          method: 'GET',
+export const disableSignUp = {
+  id: 'disable-sign-up',
+  hooks: {
+    before: [
+      {
+        matcher: (context) => {
+          return context.path === '/sign-up/email';
         },
-        async (endpoint) => {
-          const usersCount = await endpoint.context.adapter.count({
-            model: 'users',
+        handler: createAuthMiddleware(async (context) => {
+          throw new APIError('NOT_FOUND', {
+            message: 'Route not found',
           });
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
 
-          return endpoint.json({
-            isRegisterComplete: usersCount > 0,
-          });
-        },
-      ),
-    },
-  } satisfies BetterAuthPlugin;
-};
+export const appRegisterComplete = {
+  id: 'app-register-complete',
+  endpoints: {
+    getIsRegisterComplete: createAuthEndpoint(
+      '/app-register-complete',
+      {
+        method: 'GET',
+      },
+      async (endpoint) => {
+        const usersCount = await endpoint.context.adapter.count({
+          model: 'users',
+        });
+
+        return endpoint.json({
+          isRegisterComplete: usersCount > 0,
+        });
+      },
+    ),
+  },
+} satisfies BetterAuthPlugin;
 
 // initial sign-up route for the first user registration
-export function initialSignUp(
+function initialSignUpFactory(
   db: Kysely<Database>,
-  sharedOptions: BetterAuthSharedOptions,
   repository: IAuthRepository,
   authorizationRepository: IAuthorizationRepository,
   validator: {
@@ -102,9 +106,10 @@ export function initialSignUp(
             }
             try {
               const token = await createEmailVerificationToken(
-                sharedOptions.secret as string,
                 user.data.user.email,
+                context.context.secret,
               );
+
               const url = `https://${process.env.BASE_URL}/verify-email?token=${token}`;
               await sendMail(
                 user.data.user.email,
@@ -136,11 +141,7 @@ export function initialSignUp(
           }
 
           const trx = await db.startTransaction().execute();
-          const newUserRaw = await repository.initialize(
-            input.data,
-            trx,
-            sharedOptions,
-          );
+          const newUserRaw = await repository.initialize(input.data, trx);
 
           if (!newUserRaw.ok) {
             await trx.rollback().execute();
@@ -196,3 +197,13 @@ export function initialSignUp(
     },
   } satisfies BetterAuthPlugin;
 }
+
+export const initialSignUp = initialSignUpFactory(
+  db,
+  authRepository,
+  authorizationRepository,
+  {
+    request: signUpRequestSchema,
+    response: signUpResponseSchema,
+  },
+);

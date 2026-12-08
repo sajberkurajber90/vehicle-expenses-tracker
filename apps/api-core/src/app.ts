@@ -4,6 +4,7 @@ import cors from '@fastify/cors';
 import authRoutes from '@modules/auth/auth.routes.ts';
 import authorizationRoute from '@modules/authorization/authorization.routes.ts';
 import userRoute from '@modules/app/user/user.routes.ts';
+import adminRoute from '@modules/app/admin/admin.routes.ts';
 import {
   hasZodFastifySchemaValidationErrors,
   serializerCompiler,
@@ -44,5 +45,6 @@ server
 server.register(authRoutes);
 server.register(authorizationRoute, { prefix: '/authorization' });
 server.register(userRoute, { prefix: '/user' });
+server.register(adminRoute, { prefix: '/admin' });
 
 export default server;

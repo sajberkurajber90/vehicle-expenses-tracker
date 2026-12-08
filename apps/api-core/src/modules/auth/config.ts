@@ -1,105 +1,18 @@
-import db, { pool } from '@infrastructure/db/index.ts';
-import { betterAuth, type ModelNames } from 'better-auth';
+import { pool } from '@infrastructure/db/index.ts';
+import { betterAuth } from 'better-auth';
 import { redis } from '@infrastructure/redis/index.ts';
 import {
   disableSignUp,
   appRegisterComplete,
   initialSignUp,
 } from './auth.services.ts';
-import { authRepository } from './auth.repository.ts';
-import { authorizationRepository } from '@modules/authorization/authorization.repository.ts';
-import { signUpRequestSchema, signUpResponseSchema } from './auth.schemas.ts';
+import { BetterAuthSharedOptions, sharedOptions } from './config.options.ts';
 import { sendMail } from '@infrastructure/mail/index.ts';
-
-const sharedOptions = {
-  secret: process.env.BETTER_AUTH_SECRET,
-  basePath: '/auth',
-  baseURL: `https://${process.env.API_PREFIX}.${process.env.BASE_URL}`,
-  trustedOrigins: [
-    `https://${process.env.BASE_URL}`,
-    `https://${process.env.UI_MOBILE_PREFIX}.${process.env.BASE_URL}`,
-  ],
-  emailVerification: {
-    sendOnSignIn: false,
-  },
-  emailAndPassword: {
-    enabled: true,
-    requireEmailVerification: true,
-    revokeSessionsOnPasswordChange: true,
-  },
-  advanced: {
-    database: {
-      // generate uuid only for non-user tabel
-      generateId: (options: {
-        model: ModelNames;
-        size?: number | undefined;
-      }) => {
-        if (options.model === 'users' || options.model === 'user') {
-          return false;
-        }
-
-        return crypto.randomUUID();
-      },
-    },
-  },
-  user: {
-    modelName: 'users',
-    fields: {
-      emailVerified: 'email_verified',
-      createdAt: 'created_at',
-      updatedAt: 'updated_at',
-    },
-    additionalFields: {
-      firstName: {
-        type: 'string',
-        required: true,
-        input: true,
-        maxLength: 50,
-        fieldName: 'firstname',
-      },
-      lastName: {
-        type: 'string',
-        required: true,
-        input: true,
-        maxLength: 50,
-        fieldName: 'lastname',
-      },
-      deletedAt: {
-        type: 'date',
-        required: false,
-        input: false,
-        fieldName: 'deleted_at',
-      },
-    },
-  },
-  account: {
-    modelName: 'accounts',
-    fields: {
-      userId: 'user_id',
-      accountId: 'account_id',
-      providerId: 'provider_id',
-      accessToken: 'access_token',
-      refreshToken: 'refresh_token',
-      accessTokenExpiresAt: 'access_token_expires_at',
-      refreshTokenExpiresAt: 'refresh_token_expires_at',
-      idToken: 'id_token',
-      createdAt: 'created_at',
-      updatedAt: 'updated_at',
-    },
-  },
-} as const;
-
-export type BetterAuthSharedOptions = typeof sharedOptions;
+import { Kysely } from 'kysely';
+import { Database } from '@infrastructure/db/types/index.ts';
 
 const auth = betterAuth({
-  plugins: [
-    disableSignUp(),
-    appRegisterComplete(),
-    initialSignUp(db, sharedOptions, authRepository, authorizationRepository, {
-      request: signUpRequestSchema,
-      response: signUpResponseSchema,
-    }),
-  ],
+  plugins: [disableSignUp, appRegisterComplete, initialSignUp],
   database: pool,
   secret: sharedOptions.secret,
   basePath: sharedOptions.basePath,
@@ -183,5 +96,28 @@ const auth = betterAuth({
   },
 });
 
+export function betterAuthTransactionClientFactory(
+  options: BetterAuthSharedOptions,
+) {
+  return function (trx: Kysely<Database>) {
+    return betterAuth({
+      database: { db: trx.withoutPlugins(), type: 'postgres' },
+      secret: options.secret,
+      basePath: options.basePath,
+      baseURL: options.baseURL,
+      emailVerification: options.emailVerification,
+      emailAndPassword: options.emailAndPassword,
+      user: options.user,
+      account: options.account,
+      advanced: {
+        database: options.advanced.database,
+      },
+    });
+  };
+}
+
 export type BetterAuthClient = typeof auth;
+export type BetterAuthTransactionClient = ReturnType<
+  typeof betterAuthTransactionClientFactory
+>;
 export default auth;

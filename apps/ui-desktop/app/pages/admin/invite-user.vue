@@ -8,6 +8,8 @@ import { z, ZodError } from 'zod';
 import FormInputText from '@vehicle-expenses-tracker/ui-core/app/components/form/FormInputText.vue';
 import FormInputSelect from '@vehicle-expenses-tracker/ui-core/app/components/form/FormInputSelect.vue';
 import { useAdminStore } from '~/features/admin/admin.store';
+import XMark from '@vehicle-expenses-tracker/ui-core/app/components/icons/XMark.vue';
+import Check from '@vehicle-expenses-tracker/ui-core/app/components/icons/Check.vue';
 
 definePageMeta({
   appState: 'authenticated',
@@ -19,6 +21,7 @@ type Field = 'firstname' | 'lastname' | 'email' | 'role';
 const { availableRoles } = storeToRefs(useAuthorizationStore());
 const { getAvailableRoles } = useAuthorizationStore();
 const { inviteUser } = useAdminStore();
+const { delay } = useDelay();
 
 const { data, pending: loading } = await useAsyncData(
   'availableRoles',
@@ -30,13 +33,15 @@ const { data, pending: loading } = await useAsyncData(
   },
 );
 
+const submitState = ref<'idle' | 'submitting' | 'success' | 'error'>('idle');
+
 const inputForm = reactive<
-  Omit<InviteUserInput, 'role_id'> & { role_id: number | null }
+  Omit<InviteUserInput, 'roleId'> & { roleId: number | null }
 >({
   firstname: '',
   lastname: '',
   email: '',
-  role_id: null,
+  roleId: null,
 });
 
 const errorMessage = reactive({
@@ -108,18 +113,34 @@ function validate(field: Field) {
     case 'role':
       const roleValidation = inviteUserInputSchema
         .pick({
-          role_id: true,
+          roleId: true,
         })
-        .safeParse({ role_id: inputForm.role_id });
+        .safeParse({ roleId: inputForm.roleId });
       if (!roleValidation.success) {
         errorMessage.role =
-          z.flattenError(roleValidation.error).fieldErrors.role_id?.[0] ??
+          z.flattenError(roleValidation.error).fieldErrors.roleId?.[0] ??
           'Invalid role';
       } else {
         errorMessage.role = '';
       }
       break;
   }
+}
+
+function resetInputForm() {
+  inputForm.firstname = '';
+  inputForm.lastname = '';
+  inputForm.email = '';
+  inputForm.roleId = null;
+  Object.keys(errorMessage).forEach((key) => {
+    errorMessage[key as Field | 'submit'] = '';
+  });
+  Object.keys(focusedFields).forEach((key) => {
+    focusedFields[key as Field] = false;
+  });
+  Object.keys(touchedFields).forEach((key) => {
+    touchedFields[key as Field] = false;
+  });
 }
 
 function onBlur(field: Field): void {
@@ -165,6 +186,7 @@ function onFocus(field: Field): void {
 }
 
 async function submitForm() {
+  submitState.value = 'submitting';
   Object.keys(touchedFields).forEach((key) => {
     touchedFields[key as Field] = true;
   });
@@ -174,13 +196,30 @@ async function submitForm() {
   const response = await inviteUser(inputForm);
 
   if (response instanceof ZodError) {
-    const { firstname, lastname, email, role_id } =
+    const { firstname, lastname, email, roleId } =
       z.flattenError(response).fieldErrors;
     errorMessage.firstname = firstname?.[0] ?? '';
     errorMessage.lastname = lastname?.[0] ?? '';
     errorMessage.email = email?.[0] ?? '';
-    errorMessage.role = role_id?.[0] ?? '';
+    errorMessage.role = roleId?.[0] ?? '';
+    return;
   }
+
+  if (response === null) {
+    submitState.value = 'success';
+    resetInputForm();
+    await delay(1000);
+    submitState.value = 'idle';
+    return;
+  }
+
+  if ('kind' in response) {
+    submitState.value = 'error';
+    errorMessage.submit = 'Server error, please try again later';
+    return;
+  }
+
+  submitState.value = 'idle';
 }
 </script>
 
@@ -232,7 +271,7 @@ async function submitForm() {
           :data="availableRoles ?? []"
           class="w-full"
           placeholder="Roles"
-          v-model="inputForm.role_id"
+          v-model="inputForm.roleId"
           @focus="onFocus('role')"
           @blur="onBlur('role')"
           :is-focused="focusedFields.role"
@@ -246,8 +285,33 @@ async function submitForm() {
             {{ selectable.name }}
           </option>
         </FormInputSelect>
-        <div class="w-full h-full">Message</div>
-        <button @click="submitForm" class="btn btn-primary w-fit">
+        <div class="w-full h-full flex items-center text-xs">
+          <div
+            v-if="submitState === 'success'"
+            class="text-success flex items-center justify-start space-x-2"
+          >
+            <Check />
+            <p>
+              {{ 'User is invited successfully!' }}
+            </p>
+          </div>
+          <div
+            v-if="submitState === 'error'"
+            class="text-error flex items-center justify-start space-x-2"
+          >
+            <XMark />
+            <p>{{ errorMessage.submit }}</p>
+          </div>
+          <div
+            v-if="submitState === 'submitting'"
+            class="loading loading-spinner text-success"
+          ></div>
+        </div>
+        <button
+          :disabled="submitState === 'submitting' || submitState === 'success'"
+          @click="submitForm"
+          class="btn btn-primary w-fit"
+        >
           Invite
         </button>
       </div>

@@ -9,7 +9,8 @@ import type {
 export type PermissionAction = 'create' | 'read' | 'update' | 'delete';
 export type PermissionScopedAction = Exclude<PermissionAction, 'create'>; // 'read' | 'update' | 'delete'
 export type PermissionScope = 'all' | 'own';
-export type PermissionResource = 'role' | 'permission' | 'user-settings';
+export type PermissionResource =
+  'role' | 'permission' | 'user' | 'user-settings';
 
 export type PermissionName =
   | `create.${PermissionResource}`

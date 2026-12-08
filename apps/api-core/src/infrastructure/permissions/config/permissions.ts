@@ -20,6 +20,8 @@ export const permissions: RecordPermission[] = rolesConfig.map((role) => {
           'read.user-settings.own',
           'create.user-settings',
           'update.user-settings.own',
+          'create.user',
+          'delete.user.all',
         ],
       };
     case 'user':
